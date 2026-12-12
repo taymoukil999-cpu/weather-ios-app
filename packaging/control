@@ -1,0 +1,10 @@
+Package: com.taymoukil999.weather
+Name: Weather
+Version: @VERSION@
+Architecture: iphoneos-arm64
+Description: Weather forecasts for iOS
+Maintainer: taymoukil999-cpu
+Section: Applications
+Depends: firmware (>= 15.0)
+Author: taymoukil999-cpu
+Homepage: https://github.com/taymoukil999-cpu/weather-ios-app

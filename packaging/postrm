@@ -1,0 +1,3 @@
+#!/bin/sh
+set -e
+/var/jb/usr/bin/uicache -u com.taymoukil999.weather

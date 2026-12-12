@@ -1,0 +1,80 @@
+name: Build and publish Sileo package
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Install build tools
+        run: brew install xcodegen dpkg ldid
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build app
+        env:
+          VERSION: ${{ github.ref_name }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          VERSION="${VERSION#v}"
+          xcodebuild \
+            -project Weather.xcodeproj \
+            -scheme Weather \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Package rootless app
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          VERSION="${VERSION#v}"
+          APP="build/Build/Products/Release-iphoneos/Weather.app"
+          ldid -S "$APP/Weather"
+
+          STAGING="$RUNNER_TEMP/weather-package"
+          mkdir -p "$STAGING/DEBIAN" "$STAGING/var/jb/Applications"
+          cp -R "$APP" "$STAGING/var/jb/Applications/Weather.app"
+          sed "s/@VERSION@/$VERSION/" packaging/control > "$STAGING/DEBIAN/control"
+          cp packaging/postinst "$STAGING/DEBIAN/postinst"
+          cp packaging/postrm "$STAGING/DEBIAN/postrm"
+          chmod 755 "$STAGING/DEBIAN/postinst" "$STAGING/DEBIAN/postrm"
+
+          mkdir -p dist
+          dpkg-deb --build --root-owner-group "$STAGING" \
+            "dist/weather_${VERSION}_iphoneos-arm64.deb"
+          python3 tools/build_sileo_repo.py \
+            "dist/weather_${VERSION}_iphoneos-arm64.deb" \
+            "dist/repo"
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.ref_name }}
+        run: gh release create "$VERSION" dist/weather_*.deb --title "Weather $VERSION" --generate-notes
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/repo
+      - name: Deploy Sileo repository
+        id: deployment
+        uses: actions/deploy-pages@v4

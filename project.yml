@@ -1,0 +1,22 @@
+name: Weather
+options:
+  bundleIdPrefix: com.taymoukil999
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  Weather:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/Weather
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.taymoukil999.weather
+        PRODUCT_NAME: Weather
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Show weather for where you are."
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
